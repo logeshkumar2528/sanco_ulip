@@ -1,0 +1,445 @@
+
+@model IEnumerable<scfs_erp.Models.RemoteGateIn>
+
+
+@{
+    ViewBag.Title = "Gate In Transfer";
+}
+<style>
+    .frm_hide {
+        display: none;
+    }
+
+    #sidebar {
+        display: none;
+    }
+
+    #main-content {
+        margin-left: auto;
+    }
+</style>
+<div id="main-content">
+    <div class="col-md-12">
+        <div class="row">
+            <div class="col-lg-12">
+                <div class="box">
+                    <div class="panel panel-primary" style="background: #323C55;">
+                        <div class="panel-heading">
+                            <div class="panel-title">
+                                <i class="glyphicon glyphicon-import"></i>Gate In Transfer
+                                <button type="button" id="btnCallAPI" class="btn btn-info btn-sm pull-right" style="padding:3px;margin:0 5px 10px"><i class="fa fa-cloud"></i> Call API</button>
+                                <a class="btn btn-success btn-sm pull-right hide" style="padding:3px;margin:0 0 10px" href="@Url.Action("Form", "ImportRemoteGateIn")"><i class="fa fa-plus-square "></i> Add New </a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="box-content no-padding">
+                        <div class="row">
+                            <div class="col-xs-3"> </div>
+                            <div class="col-xs-6 hide">
+                                <form action="#" method="post" accept-charset="utf-8" id="importremotegateinform" data-ng-controller="myController" name="importremotegateinform">
+
+                                    <label for="from">From</label>
+                                    <input type="text" id="from" name="from" value="@System.Web.HttpContext.Current.Session["SDATE"]">
+                                    <label for="to">to</label>
+                                    <input type="text" id="to" name="to" value="@System.Web.HttpContext.Current.Session["EDATE"]">
+                                    <input type="submit" name="submit" value="Search" class="btn btn-primary btn-xs" />
+                                </form>
+                            </div>
+                        </div>
+                        <br />
+                        <table class="table table-bordered table-striped table-hover table-heading table-datatable" id="dataTables-example">
+                            <thead>
+                                <tr>
+                                    <th>
+                                        Date
+                                    </th>
+                                    <th>
+                                        No
+                                    </th>
+
+
+                                    <th>
+                                        Container&nbsp;No
+                                    </th>
+                                    <th>Size</th>
+                                    <th>
+                                        IGM&nbsp;No
+                                    </th>
+                                    <th>
+                                        Line&nbsp;No
+                                    </th>
+                                    <th>
+                                        Importer&nbsp;Name
+                                    </th>
+                                    <th>
+                                        Steamer&nbsp;Name
+                                    </th>
+                                    <th>Product</th>
+                                    <th>S</th>
+                                    <th>Options</th>
+                                </tr>
+
+                            </thead>
+                            <tfoot>
+                                <tr>
+                                    <th colspan="12" style="text-align:center"></th>
+                                </tr>
+
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+@section Scripts {
+
+    <script>
+        $(document).ready(function () {
+            //s alert(1);
+            $('#dataTables-example').dataTable({
+                "bServerSide": true,
+                "sAjaxSource": "@Url.Action("RTGateinGetAjaxData", "ImportRemoteGateIn")",
+                "bProcessing": true,
+                "bStateSave": true,
+                "aaSorting": [[1, "desc"]],
+                "oLanguage": {
+                    "sSearch": "Search: "
+                },
+                "aoColumns": [
+                    { "sName": "", "sClass": "col-md-1" },
+                    { "sName": " ", "sClass": "col-md-1" },
+                    { "sName": "", "sClass": "col-md-1" },
+                    { "sName": "", "sClass": "col-md-1" },
+                    { "sName": " ", "sClass": "col-md-1" },
+                    { "sName": "", "sClass": "col-md-1" },
+                    { "sName": "", "sClass": "col-md-1" },
+                    { "sName": " ", "sClass": "col-md-1" },
+                    { "sName": "", "sClass": "col-md-1" },
+                    { "sName": "", "sClass": "col-md-1" },
+                    {
+                        "sClass": "col-md-1 cent",
+                        "sName": "ID",
+                        "bSearchable": false,
+                        "bSortable": false,
+                        "fnRender": function (oObj) {
+                            if (oObj.aData[11] == 0) {
+                                return '<a class="btn btn-primary btn-xs" href="@Url.Action("Form", "ImportGateIn")/' +
+                                        oObj.aData[10] + ';' + oObj.aData[11] + '\">Gate In</a> ';
+                            }
+                        }
+                    }
+
+                ],
+                "fnFooterCallback": function (nRow, aaData, iStart, iEnd, aiDisplay) {
+                    var TNOS = 0; var FNOS = 0; var TUES = 0; var FNOSS = 0; var Total = 0;
+
+                    /*
+                     * Calculate the total market share for all browsers in this table (ie inc. outside
+                     * the pagination)
+                     */
+
+                    //alert(aiDisplay.length + "//" + nRow);
+                    for (var i = 0; i < aaData.length; i++) {
+                        // alert(aaData[4]);
+
+                    }
+
+
+
+                    /* Calculate the market share for browsers on this page */
+
+                    for (var i = 0; i < aaData.length; i++) {
+                        //alert("2" + aaData[aiDisplay[i]][3]);
+                        if (aaData[aiDisplay[i]][3] == 20) TNOS++;
+                        if (aaData[aiDisplay[i]][3] == 40) FNOS++;
+                        if (aaData[aiDisplay[i]][3] == 45) FNOSS++;
+                        TUES = eval(TNOS) + eval(2 * FNOS) + eval(2 * FNOSS);
+                        Total = eval(TNOS) + eval(FNOS) + eval(FNOSS);
+                        //  iPageMarket += aaData[aiDisplay[i]][4] * 1;
+                    }
+
+                    /* Modify the footer row to match what we want */
+                    //var nCells = nRow.getElementsByTagName('th'); nCells[0].innerHTML = '<span style="color:red">20":</span>' + eval(TNOS) + '&nbsp;&nbsp;&nbsp;&nbsp;<th></th>' + '<span style="color:red">40":</span>' + eval(FNOS) + '&nbsp;&nbsp;&nbsp;&nbsp;<th></th>' + '<span style="color:red">TUES:</span>' + eval(TUES)
+                    var nCells = nRow.getElementsByTagName('th'); nCells[0].innerHTML = '<span style="color:red">20":</span>' + eval(TNOS) + '&nbsp;&nbsp;&nbsp;&nbsp;<th></th>' + '<span style="color:red">40":</span>' + eval(FNOS) + '&nbsp;&nbsp;&nbsp;&nbsp;<th></th>' + '<span style="color:red">45":</span>' + eval(FNOSS) + '&nbsp;&nbsp;&nbsp;&nbsp;<th></th>' + '&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:red">TOTAL: </span>' + eval(Total) + '&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:red">TUES:</span>' + eval(TUES)
+
+                }
+            });
+
+
+            $("#from").datepicker({
+                defaultDate: "+1w",
+                changeMonth: true,
+                numberOfMonths: 3,
+                dateFormat: 'dd-mm-yy',
+                onClose: function (selectedDate) {
+                    $("#to").datepicker("option", "minDate", selectedDate);
+                }
+            });
+            $("#to").datepicker({
+                defaultDate: "+1w",
+                changeMonth: true,
+                numberOfMonths: 3,
+                dateFormat: 'dd-mm-yy',
+                onClose: function (selectedDate) {
+                    $("#from").datepicker("option", "maxDate", selectedDate);
+                }
+            });
+
+            //--------------print------------------------//
+
+            $(".print-invoice").on("click", function () {
+                var idx = $(this).attr('id');
+
+                turl = "http://216.172.100.137:8080/cfsrpt/print.php?id" + idx;
+                cpurl = "http://216.172.100.137:8080/cfsrpt/igatein.pdf";
+
+                var pdf = $.post(turl, function () {
+                    console.log("PDF generated successfully");
+                })
+                    .success(function () { })
+                    .complete(function () { });
+
+                pdf.complete(function () { window.open(cpurl, "_blank"); });
+
+                return false;
+
+            });
+
+            //end
+
+            //--------Manual API Call Button (Test Token Caching)----------------//
+            $(document).on("click", "#btnCallAPI", function () {
+                var btn = $(this);
+                btn.prop("disabled", true).html("Calling API...");
+                
+                var apiUrl = "@Url.Action("GetULIPBearerToken", "ImportRemoteGateIn")";
+                if (!apiUrl || apiUrl === "") {
+                    apiUrl = "/ImportRemoteGateIn/GetULIPBearerToken";
+                }
+                console.log("Calling API at URL:", apiUrl);
+                
+                $.ajax({
+                    url: apiUrl,
+                    type: "POST",
+                    cache: false,
+                    contentType: "application/json",
+                    dataType: "json",
+                    success: function (response) {
+                        btn.prop("disabled", false).html('<i class="fa fa-cloud"></i> Call API');
+                        console.log("API Response received:", response);
+                        
+                        if (response.error) {
+                            alert("Error: " + response.message);
+                        } else {
+                            var message = "Bearer Token Retrieved Successfully!\n\n";
+                            message += "Token: " + response.token.substring(0, 30) + "...\n\n";
+                            if (response.cached) {
+                                message += "Status: ✓ Using cached token\n";
+                                message += "Token Age: " + response.age + "\n";
+                                message += "Expires in: " + response.expiresIn + "\n\n";
+                                message += "No new login request was made (token reused from cache).";
+                            } else {
+                                message += "Status: ✓ New token generated\n";
+                                message += "Valid for: 24 hours\n\n";
+                                message += "Token has been cached for future requests.";
+                            }
+                            alert(message);
+                            console.log("Full token response:", response);
+                        }
+                    },
+                    error: function (xhr, status, error) {
+                        btn.prop("disabled", false).html('<i class="fa fa-cloud"></i> Call API');
+                        var errorMsg = "Error calling API:\nStatus: " + status + "\nError: " + error;
+                        if (xhr.responseText) {
+                            errorMsg += "\nResponse: " + xhr.responseText.substring(0, 200);
+                        }
+                        console.error(errorMsg);
+                        alert(errorMsg);
+                    }
+                });
+                return false;
+            });//End
+
+            //--------Gate In Button Click - Call Cached API and Show Alert----------------//
+            $(document).on("click", "a.btn-primary.btn-xs", function (e) {
+                var linkText = $(this).text().trim();
+                var href = $(this).attr("href");
+                
+                // Check if this is a Gate In button by checking text and href pattern
+                if (linkText === "Gate In" || (href && href.indexOf("/ImportGateIn/Form/") !== -1)) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    
+                    var originalHref = href;
+                    var btn = $(this);
+                    var originalText = btn.html();
+                    var bearerToken = null;
+                    
+                    // Get container number from the table row
+                    var row = $(this).closest('tr');
+                    var containerNumber = "";
+                    
+                    // Try to get from table cell directly
+                    var containerCell = row.find('td').eq(2); // 3rd column (0-indexed)
+                    if (containerCell.length > 0) {
+                        containerNumber = containerCell.text().trim();
+                    }
+                    
+                    // Fallback: try to get from DataTable API if available
+                    if (!containerNumber) {
+                        try {
+                            var table = $('#dataTables-example').dataTable();
+                            var rowData = table.fnGetData(row[0]);
+                            if (rowData && rowData.length > 2) {
+                                containerNumber = rowData[2];
+                            }
+                        } catch (e) {
+                            console.log("Could not get container number from DataTable API:", e);
+                        }
+                    }
+                    
+                    console.log("Container Number:", containerNumber);
+                    
+                    btn.prop("disabled", true).html("Getting token...");
+                    
+                    // Step 1: Get cached or new bearer token
+                    var tokenUrl = "@Url.Action("GetULIPBearerToken", "ImportRemoteGateIn")";
+                    if (!tokenUrl || tokenUrl === "") {
+                        tokenUrl = "/ImportRemoteGateIn/GetULIPBearerToken";
+                    }
+                    
+                    $.ajax({
+                        url: tokenUrl,
+                        type: "POST",
+                        cache: false,
+                        contentType: "application/json",
+                        dataType: "json",
+                        success: function (tokenResponse) {
+                            console.log("Token Response:", tokenResponse);
+                            
+                            if (tokenResponse.error) {
+                                console.error("Token Error:", tokenResponse.message);
+                                alert("Failed to get authentication token: " + tokenResponse.message);
+                                btn.prop("disabled", false).html(originalText);
+                                return;
+                            }
+                            
+                            bearerToken = tokenResponse.token;
+                            
+                            if (tokenResponse.cached) {
+                                console.log("✓ Using cached token (Age: " + tokenResponse.age + ", Expires in: " + tokenResponse.expiresIn + ")");
+                            } else {
+                                console.log("✓ New token generated and cached for 24 hours");
+                            }
+                            
+                            // Step 2: Call LDB API with the token
+                            if (containerNumber && bearerToken) {
+                                btn.html("Fetching data...");
+                                
+                                var ldbApiUrl = "@Url.Action("CallULIPLDBAPI", "ImportRemoteGateIn")";
+                                if (!ldbApiUrl || ldbApiUrl === "") {
+                                    ldbApiUrl = "/ImportRemoteGateIn/CallULIPLDBAPI";
+                                }
+                                
+                                $.ajax({
+                                    url: ldbApiUrl,
+                                    type: "POST",
+                                    cache: false,
+                                    contentType: "application/json",
+                                    data: JSON.stringify({ 
+                                        containerNumber: containerNumber, 
+                                        bearerToken: bearerToken 
+                                    }),
+                                    dataType: "text",
+                                    success: function (ldbResponse) {
+                                        btn.prop("disabled", false).html(originalText);
+                                        console.log("LDB API Response received:", ldbResponse);
+                                        
+                                        if (typeof ldbResponse === 'string') {
+                                            try {
+                                                ldbResponse = JSON.parse(ldbResponse);
+                                            } catch (e) {
+                                                console.error("Failed to parse LDB response:", e);
+                                            }
+                                        }
+                                        
+                                        console.log("LDB API Result:", ldbResponse);
+                                        
+                                        // Store LDB data in Session
+                                        var ldbDataJson = JSON.stringify(ldbResponse);
+                                        var storeLdbUrl = "@Url.Action("StoreLDBDataInSession", "ImportRemoteGateIn")";
+                                        
+                                        $.ajax({
+                                            url: storeLdbUrl,
+                                            type: "POST",
+                                            contentType: "application/json",
+                                            data: ldbDataJson,
+                                            dataType: "json",
+                                            success: function (storeResponse) {
+                                                if (storeResponse.success) {
+                                                    window.location.href = originalHref;
+                                                } else {
+                                                    console.error("Error storing LDB data: " + storeResponse.message);
+                                                    window.location.href = originalHref;
+                                                }
+                                            },
+                                            error: function (xhr, status, error) {
+                                                console.error("Error storing LDB data:", error);
+                                                window.location.href = originalHref;
+                                            }
+                                        });
+                                    },
+                                    error: function (xhr, status, error) {
+                                        btn.prop("disabled", false).html(originalText);
+                                        var errorMsg = "Error calling LDB API:\nStatus: " + status + "\nError: " + error;
+                                        if (xhr.responseText) {
+                                            errorMsg += "\nResponse: " + xhr.responseText.substring(0, 200);
+                                        }
+                                        console.error(errorMsg);
+                                        alert("Failed to fetch container data. Please try again.");
+                                    }
+                                });
+                            } else {
+                                console.error("Missing container number or bearer token");
+                                btn.prop("disabled", false).html(originalText);
+                                window.location.href = originalHref;
+                            }
+                        },
+                        error: function (xhr, status, error) {
+                            btn.prop("disabled", false).html(originalText);
+                            console.error("Error getting bearer token:", error);
+                            alert("Failed to authenticate. Please try again.");
+                        }
+                    });
+                    
+                    return false;
+                }
+            });//End
+
+            //--------Delete record----------------//
+            $(document).on("click", "a.del", function () {
+                var r = confirm("Are you sure to delete this record ?");
+
+                if (r == true) {
+                    var idx = $(this).attr('id');
+                    base = window.location.origin;
+                    $.post(base + "/ImportRemoteGateIn/Del",
+                        {
+                            id: idx, fld: "GATEINDETAIL"
+                        },
+                        function (data, status) {
+                            console.log(data);
+                            if (data == "Deleted Successfully ...")
+                                location.replace(base + "/ImportRemoteGateIn");
+                        });
+                }
+                return false;
+            });//End
+        });
+    </script>
+}
+

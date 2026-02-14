@@ -661,22 +661,10 @@
                                 var html = '';
                                 if (spData && spData.error) {
                                     html = '<div class="alert alert-warning">' + spData.error + '</div>';
-                                } else if (spData && spData.length > 0) {
-                                    html = '<div class="table-responsive"><table class="table table-bordered table-striped">';
-                                    for (var r = 0; r < spData.length; r++) {
-                                        var d = spData[r];
-                                        for (var key in d) {
-                                            if (d.hasOwnProperty(key)) {
-                                                var val = d[key];
-                                                if (val && typeof val === 'string' && val.match(/^\/Date\(\d+\)\/$/)) {
-                                                    val = new Date(parseInt(val.substr(6))).toLocaleString();
-                                                }
-                                                html += '<tr><th style="width:180px">' + key + '</th><td>' + (val != null ? val : '') + '</td></tr>';
-                                            }
-                                        }
-                                        if (spData.length > 1 && r < spData.length - 1) html += '<tr><td colspan="2" class="bg-light"><strong>---</strong></td></tr>';
-                                    }
-                                    html += '</table></div>';
+                                } else if (spData && (spData.ContainerNumber !== undefined || spData.GateOutPassNumber !== undefined || Object.keys(spData).length > 0)) {
+                                    var jsonStr = JSON.stringify(spData, null, 2);
+                                    html = '<pre style="background:#f5f5f5;padding:15px;border-radius:4px;max-height:400px;overflow:auto;font-family:Consolas,Monaco,monospace;font-size:13px;">' +
+                                        jsonStr.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre>';
                                 } else {
                                     html = '<div class="alert alert-info">Data saved successfully. GODID: ' + data.godid + '</div>';
                                 }

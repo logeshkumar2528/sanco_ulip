@@ -220,14 +220,14 @@ namespace scfs_erp.Controllers.Export
         }
 
         /// <summary>
-        /// Returns PR_IBTRACKING_GATEOUT_AUTOMATE SP response for the given GODID - display in popup after save
+        /// Returns PR_IBTRACKING_GATEOUT_AUTOMATE SP response in IB Tracking JSON format
         /// </summary>
         [HttpGet]
         public JsonResult GetGateOutSpResponse(int godid)
         {
             try
             {
-                var result = new List<Dictionary<string, object>>();
+                var spRow = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
                 var connStr = ConfigurationManager.ConnectionStrings["SCFSERP"].ConnectionString;
                 using (var conn = new SqlConnection(connStr))
                 {
@@ -238,25 +238,83 @@ namespace scfs_erp.Controllers.Export
                         cmd.Parameters.AddWithValue("@GODID", godid);
                         using (var reader = cmd.ExecuteReader())
                         {
-                            while (reader.Read())
+                            if (reader.Read())
                             {
-                                var row = new Dictionary<string, object>();
                                 for (int i = 0; i < reader.FieldCount; i++)
                                 {
                                     var val = reader.GetValue(i);
-                                    row[reader.GetName(i)] = val == DBNull.Value ? null : val;
+                                    spRow[reader.GetName(i)] = val == DBNull.Value ? null : val;
                                 }
-                                result.Add(row);
                             }
                         }
                     }
                 }
-                return Json(result, JsonRequestBehavior.AllowGet);
+
+                // Map SP columns to IB Tracking JSON format (column names from PR_IBTRACKING_GATEOUT_AUTOMATE)
+                var json = new Dictionary<string, object>
+                {
+                    ["ContainerNumber"] = GetVal(spRow, "CONTNRNO", "ContainerNumber", "CONTAINERNO"),
+                    ["ContainerSize"] = GetVal(spRow, "CONTNRSDESC", "ContainerSize", "SIZE"),
+                    ["ContainerStatus"] = GetVal(spRow, "ContainerStatus", "CONTNRSTATUS"),
+                    ["LadenStatus"] = GetVal(spRow, "LadenStatus", "LADENSTATUS"),
+                    ["TrailerRegistrationNumber"] = GetVal(spRow, "VHLNO", "TrailerRegistrationNumber"),
+                    ["DriverLicenceNumber"] = GetVal(spRow, "DriverLicenceNumber", "DRVLICNO"),
+                    ["DriverName"] = GetVal(spRow, "DriverName", "GDRVNAME", "DRVNAME"),
+                    ["TerminalHandled"] = GetVal(spRow, "GPPTYPEDESC", "TerminalHandled", "TERMINAL", "CFSNAME"),
+                    ["EIRF13Number"] = GetVal(spRow, "EIRF13Number", "EIRF13NO"),
+                    ["EGMNo"] = GetVal(spRow, "EGMNo", "GOEGMNO"),
+                    ["CustomsSealNo"] = GetVal(spRow, "CustomsSealNo", "SSEALNO", "CSEALNO"),
+                    ["LinerSealNo"] = GetVal(spRow, "LinerSealNo", "LSEALNO"),
+                    ["GateOutPassNumber"] = GetVal(spRow, "GODNO", "GateOutPassNumber"),
+                    ["ChennaiPortPassNumber"] = GetVal(spRow, "ChennaiPortPassNumber", "CHNPORTPASSNO"),
+                    ["CFSID"] = GetVal(spRow, "CFSID", "COMPYID"),
+                    ["SecrateKey"] = GetVal(spRow, "SecrateKey", "SECRATEKEY"),
+                    ["Gate"] = GetVal(spRow, "GATE", "Gate", "GATETYPE") ?? "OUT",
+                    ["CHAOrConsolidator"] = GetVal(spRow, "CHASNAME", "CHAOrConsolidator", "CHANAME"),
+                    ["Exporter"] = GetVal(spRow, "EXPRTNAME", "Exporter", "IMPRTNAME"),
+                    ["ShippingBillNumbers"] = GetVal(spRow, "SBILLNO", "ShippingBillNumbers", "SBILNO"),
+                    ["ShippingBillDates"] = GetVal(spRow, "SBILLDATE", "ShippingBillDates", "SBILDATE"),
+                    ["ShippingBillCount"] = GetVal(spRow, "ShippingBillCount", "SBILCOUNT"),
+                    ["GateOutDateTime"] = FormatGateOutDateTime(spRow)
+                };
+
+                return Json(json, JsonRequestBehavior.AllowGet);
             }
             catch (Exception ex)
             {
                 return Json(new { error = ex.Message }, JsonRequestBehavior.AllowGet);
             }
+        }
+
+        private static object GetVal(Dictionary<string, object> row, params string[] keys)
+        {
+            foreach (var k in keys)
+            {
+                if (row.TryGetValue(k, out var v) && v != null && v != DBNull.Value && !string.IsNullOrWhiteSpace(v.ToString()))
+                    return v;
+            }
+            return null;
+        }
+
+        private static string FormatGateOutDateTime(Dictionary<string, object> row)
+        {
+            // SP returns GOTIME as full datetime (e.g. 2026-02-14 18:52:03.000)
+            var dt = GetVal(row, "GOTIME", "GateOutDateTime", "GODATETIME");
+            if (dt is DateTime d) return d.ToString("yyyy-MM-ddTHH:mm:ss");
+            if (dt != null && DateTime.TryParse(dt.ToString(), out var parsed)) return parsed.ToString("yyyy-MM-ddTHH:mm:ss");
+            var dateVal = GetVal(row, "GODATE");
+            var timeVal = GetVal(row, "GOTIME");
+            if (dateVal != null)
+            {
+                var parsedDate = dateVal is DateTime dd ? dd : DateTime.TryParse(dateVal.ToString(), out var dx) ? dx : (DateTime?)null;
+                var t = timeVal is DateTime tt ? tt : timeVal != null && DateTime.TryParse(timeVal.ToString(), out var tx) ? tx : (DateTime?)null;
+                if (parsedDate.HasValue)
+                {
+                    var combined = t.HasValue ? parsedDate.Value.Date.Add(t.Value.TimeOfDay) : parsedDate.Value;
+                    return combined.ToString("yyyy-MM-ddTHH:mm:ss");
+                }
+            }
+            return null;
         }
 
         private void savedataCore(GateOutDetail tab, System.Data.Entity.DbContextTransaction trans)

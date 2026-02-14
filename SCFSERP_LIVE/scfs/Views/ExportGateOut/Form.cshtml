@@ -1,4 +1,4 @@
-﻿@using scfs_erp.Models;
+@using scfs_erp.Models;
 @model scfs_erp.Models.GateOutDetail
 @{
     ViewBag.Title = "Export Gate Out Detail";
@@ -22,7 +22,7 @@
                         </div>
                     </div>
                     <div class="box-content" data-ng-app="myModule">
-                        <form action="@Url.Content("~/ExportGateOut/savedata")" method="post" accept-charset="utf-8" id="importgateoutform" data-ng-controller="myController" name="importgateoutform" onsubmit="return Validate()">
+                        <form action="@Url.Content("~/ExportGateOut/savedata")" method="post" accept-charset="utf-8" id="importgateoutform" data-ng-controller="myController" name="importgateoutform" onsubmit="return ValidateAndSubmit(event)">
                             @Html.ValidationSummary(true)
                             <fieldset id="GateOutDetailform_info">
                                 <div class="row">
@@ -243,7 +243,25 @@
     </div>
 </section>
 
-
+<!-- Response Popup Modal -->
+<div class="modal fade" id="gateOutResponseModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title"><i class="glyphicon glyphicon-ok-circle"></i> Export Gate Out - Saved Successfully</h4>
+            </div>
+            <div class="modal-body" id="gateOutResponseContent">
+                <div class="text-center"><i class="fa fa-spinner fa-spin fa-2x"></i> Loading...</div>
+            </div>
+            <div class="modal-footer">
+                <a href="@Url.Action("Index", "ExportGateOut")" class="btn btn-primary">Go to List</a>
+                <a href="@Url.Action("Form", "ExportGateOut")" class="btn btn-success">Add New</a>
+                <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 @section Scripts{
     <script src="~/Scripts/CommonValidation.js" type="text/javascript"></script>
@@ -543,7 +561,6 @@
 
 
         function Validate() {
-
             flag = true;
             i = 0;
 
@@ -551,23 +568,18 @@
                 alert("Please Enter Date. !!");
                 $('#GODATE').css('border-color', 'red');
                 $('#GODATE').focus();
-                //return false;
                 flag = false;
             }
-
             else if ($("#GOTIME").val() == "") {
                 alert("Please Enter Time. !!");
                 $('#GOTIME').css('border-color', 'red');
                 $('#GOTIME').focus();
-                //return false;
                 flag = false;
             }
-
             else if ($("#FVTDNO").val() == "") {
                 alert("Please Enter V.Ticket No. !!");
                 $('#FVTDNO').css('border-color', 'red');
                 $('#FVTDNO').focus();
-                //return false;
                 flag = false;
             }
 
@@ -621,6 +633,73 @@
                     return false;
                 }
             }
+        }
+
+        function ValidateAndSubmit(event) {
+            if (!Validate()) return false;
+            event.preventDefault();
+
+            var formData = $("#importgateoutform").serialize();
+            $("#save").prop("disabled", true).val("Saving...");
+
+            $.ajax({
+                type: 'POST',
+                url: '@Url.Action("SaveDataJson", "ExportGateOut")',
+                data: formData,
+                dataType: 'json',
+                success: function (data) {
+                    if (data.success && data.godid) {
+                        $("#gateOutResponseContent").html('<div class="text-center"><i class="fa fa-spinner fa-spin fa-2x"></i> Loading response...</div>');
+                        $("#gateOutResponseModal").modal("show");
+
+                        $.ajax({
+                            type: 'GET',
+                            url: '@Url.Action("GetGateOutSpResponse", "ExportGateOut")',
+                            data: { godid: data.godid },
+                            dataType: 'json',
+                            success: function (spData) {
+                                var html = '';
+                                if (spData && spData.error) {
+                                    html = '<div class="alert alert-warning">' + spData.error + '</div>';
+                                } else if (spData && spData.length > 0) {
+                                    html = '<div class="table-responsive"><table class="table table-bordered table-striped">';
+                                    for (var r = 0; r < spData.length; r++) {
+                                        var d = spData[r];
+                                        for (var key in d) {
+                                            if (d.hasOwnProperty(key)) {
+                                                var val = d[key];
+                                                if (val && typeof val === 'string' && val.match(/^\/Date\(\d+\)\/$/)) {
+                                                    val = new Date(parseInt(val.substr(6))).toLocaleString();
+                                                }
+                                                html += '<tr><th style="width:180px">' + key + '</th><td>' + (val != null ? val : '') + '</td></tr>';
+                                            }
+                                        }
+                                        if (spData.length > 1 && r < spData.length - 1) html += '<tr><td colspan="2" class="bg-light"><strong>---</strong></td></tr>';
+                                    }
+                                    html += '</table></div>';
+                                } else {
+                                    html = '<div class="alert alert-info">Data saved successfully. GODID: ' + data.godid + '</div>';
+                                }
+                                $("#gateOutResponseContent").html(html);
+                            },
+                            error: function () {
+                                $("#gateOutResponseContent").html('<div class="alert alert-success">Data saved successfully. GODID: ' + data.godid + '</div>');
+                            }
+                        });
+                    } else {
+                        alert(data.message || "Error saving data.");
+                    }
+                    $("#save").prop("disabled", false).val("Submit");
+                },
+                error: function (xhr) {
+                    var msg = "Error saving data.";
+                    if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                    else if (xhr.responseText) msg = xhr.responseText;
+                    alert(msg);
+                    $("#save").prop("disabled", false).val("Submit");
+                }
+            });
+            return false;
         }
 
             //$(window).bind("load", function () {

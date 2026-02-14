@@ -1,4 +1,4 @@
-﻿using CrystalDecisions.CrystalReports.Engine;
+using CrystalDecisions.CrystalReports.Engine;
 using CrystalDecisions.Shared;
 using scfs_erp.Context;
 using scfs_erp.Helper;
@@ -6,6 +6,7 @@ using scfs_erp.Models;
 using System;
 using System.Collections.Generic;
 using System.Configuration;
+using System.Data;
 using System.Data.SqlClient;
 using System.Linq;
 using System.Web;
@@ -197,92 +198,145 @@ namespace scfs_erp.Controllers.Export
         #endregion
 
         #region  Insert/Modify data
+        /// <summary>
+        /// AJAX save - returns JSON with GODID for use with GetGateOutSpResponse popup
+        /// </summary>
+        [HttpPost]
+        public JsonResult SaveDataJson(GateOutDetail tab)
+        {
+            try
+            {
+                using (var trans = context.Database.BeginTransaction())
+                {
+                    savedataCore(tab, trans);
+                    trans.Commit();
+                    return Json(new { success = true, godid = tab.GODID, message = "Data saved successfully." });
+                }
+            }
+            catch (Exception ex)
+            {
+                return Json(new { success = false, godid = 0, message = ex.Message });
+            }
+        }
+
+        /// <summary>
+        /// Returns PR_IBTRACKING_GATEOUT_AUTOMATE SP response for the given GODID - display in popup after save
+        /// </summary>
+        [HttpGet]
+        public JsonResult GetGateOutSpResponse(int godid)
+        {
+            try
+            {
+                var result = new List<Dictionary<string, object>>();
+                var connStr = ConfigurationManager.ConnectionStrings["SCFSERP"].ConnectionString;
+                using (var conn = new SqlConnection(connStr))
+                {
+                    conn.Open();
+                    using (var cmd = new SqlCommand("PR_IBTRACKING_GATEOUT_AUTOMATE", conn))
+                    {
+                        cmd.CommandType = CommandType.StoredProcedure;
+                        cmd.Parameters.AddWithValue("@GODID", godid);
+                        using (var reader = cmd.ExecuteReader())
+                        {
+                            while (reader.Read())
+                            {
+                                var row = new Dictionary<string, object>();
+                                for (int i = 0; i < reader.FieldCount; i++)
+                                {
+                                    var val = reader.GetValue(i);
+                                    row[reader.GetName(i)] = val == DBNull.Value ? null : val;
+                                }
+                                result.Add(row);
+                            }
+                        }
+                    }
+                }
+                return Json(result, JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception ex)
+            {
+                return Json(new { error = ex.Message }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        private void savedataCore(GateOutDetail tab, System.Data.Entity.DbContextTransaction trans)
+        {
+            tab.COMPYID = Convert.ToInt32(Session["compyid"]);
+            tab.SDPTID = 2;
+            tab.REGSTRID = 1;
+            tab.TRANDID = 0;
+            tab.GOOTYPE = 0; tab.GOCTYPE = 0; tab.GOTTYPE = 0;
+
+            string indate = Convert.ToString(tab.GODATE);
+            if (indate != null || indate != "")
+            {
+                tab.GODATE = Convert.ToDateTime(indate).Date;
+            }
+            else { tab.GODATE = DateTime.Now.Date; }
+
+            string intime = Convert.ToString(tab.GOTIME);
+            if ((intime != null || intime != "") && ((indate != null || indate != "")))
+            {
+                if ((intime.Contains(' ')) && (indate.Contains(' ')))
+                {
+                    var in_time = intime.Split(' ');
+                    var in_date = indate.Split(' ');
+                    if ((in_time[1].Contains(':')) && (in_date[0].Contains('/')))
+                    {
+                        var in_time1 = in_time[1].Split(':');
+                        var in_date1 = in_date[0].Split('/');
+                        string in_datetime = in_date1[2] + "-" + in_date1[1] + "-" + in_date1[0] + "  " + in_time1[0] + ":" + in_time1[1] + ":" + in_time1[2];
+                        tab.GOTIME = Convert.ToDateTime(in_datetime);
+                    }
+                    else { tab.GOTIME = DateTime.Now; }
+                }
+                else
+                {
+                    var in_time = intime;
+                    var in_date = indate;
+                    if ((in_time.Contains(':')) && (in_date.Contains('/')))
+                    {
+                        var in_time1 = in_time.Split(':');
+                        var in_date1 = in_date.Split('/');
+                        string in_datetime = in_date1[2] + "-" + in_date1[1] + "-" + in_date1[0] + "  " + in_time1[0] + ":" + in_time1[1] + ":" + in_time1[2];
+                        tab.GOTIME = Convert.ToDateTime(in_datetime);
+                    }
+                    else { tab.GOTIME = DateTime.Now; }
+                }
+            }
+            else { tab.GOTIME = DateTime.Now; }
+
+            tab.LMUSRID = Session["CUSRID"].ToString();
+            tab.PRCSDATE = DateTime.Now;
+            tab.EHIDATE = DateTime.Now;
+            tab.EHITIME = DateTime.Now;
+
+            if ((tab.GODID).ToString() != "0")
+            {
+                context.Entry(tab).State = System.Data.Entity.EntityState.Modified;
+                context.SaveChanges();
+            }
+            else
+            {
+                tab.CUSRID = Session["CUSRID"].ToString();
+                tab.GONO = Convert.ToInt32(Autonumber.autonum("GateOutDetail", "GONO", "COMPYID=" + Convert.ToInt32(Session["compyid"]) + " and SDPTID=2").ToString());
+                int ano = tab.GONO;
+                string prfx = string.Format("{0:D5}", ano);
+                tab.GODNO = prfx.ToString();
+                context.gateoutdetail.Add(tab);
+                context.SaveChanges();
+            }
+        }
+
         public void savedata(GateOutDetail tab)
         {
             try
             {
                 using (var trans = context.Database.BeginTransaction())
                 {
-                    tab.COMPYID = Convert.ToInt32(Session["compyid"]);
-                    tab.SDPTID = 2;
-                    tab.REGSTRID = 1;
-                    tab.TRANDID = 0;
-
-                    //tab.GOTIME = DateTime.Now;
-                    //tab.GODATE = tab.GOTIME.Date;
-
-                    tab.GOOTYPE = 0;tab.GOCTYPE = 0;tab.GOTTYPE = 0;
-
-                    string indate = Convert.ToString(tab.GODATE);
-                    if (indate != null || indate != "")
-                    {
-                        tab.GODATE = Convert.ToDateTime(indate).Date;
-                    }
-                    else { tab.GODATE = DateTime.Now.Date; }
-
-                    string intime = Convert.ToString(tab.GOTIME);
-                    if ((intime != null || intime != "") && ((indate != null || indate != "")))
-                    {
-                        if ((intime.Contains(' ')) && (indate.Contains(' ')))
-                        {
-                            var in_time = intime.Split(' ');
-                            var in_date = indate.Split(' ');
-
-                            if ((in_time[1].Contains(':')) && (in_date[0].Contains('/')))
-                            {
-
-                                var in_time1 = in_time[1].Split(':');
-                                var in_date1 = in_date[0].Split('/');
-
-                                string in_datetime = in_date1[2] + "-" + in_date1[1] + "-" + in_date1[0] + "  " + in_time1[0] + ":" + in_time1[1] + ":" + in_time1[2];
-
-                                tab.GOTIME = Convert.ToDateTime(in_datetime);
-                            }
-                            else { tab.GOTIME = DateTime.Now; }
-                        }
-                        else
-                        {
-                            var in_time = intime;
-                            var in_date = indate;
-
-                            if ((in_time.Contains(':')) && (in_date.Contains('/')))
-                            {
-                                var in_time1 = in_time.Split(':');
-                                var in_date1 = in_date.Split('/');
-
-                                string in_datetime = in_date1[2] + "-" + in_date1[1] + "-" + in_date1[0] + "  " + in_time1[0] + ":" + in_time1[1] + ":" + in_time1[2];
-
-                                tab.GOTIME = Convert.ToDateTime(in_datetime);
-                            }
-                            else { tab.GOTIME = DateTime.Now; }
-                        }                       
-                    }
-                    else { tab.GOTIME = DateTime.Now; }
-
-                    tab.LMUSRID = Session["CUSRID"].ToString();
-                    tab.PRCSDATE = DateTime.Now;
-                    tab.EHIDATE = DateTime.Now;
-                    tab.EHITIME = DateTime.Now;
-                    
-
-                    if ((tab.GODID).ToString() != "0")
-                    {
-                        context.Entry(tab).State = System.Data.Entity.EntityState.Modified;
-                        context.SaveChanges();
-                    }
-                    else
-                    {
-                        tab.CUSRID = Session["CUSRID"].ToString();
-                        tab.GONO = Convert.ToInt32(Autonumber.autonum("GateOutDetail", "GONO", "COMPYID=" + Convert.ToInt32(Session["compyid"]) + " and SDPTID=2").ToString());
-                        int ano = tab.GONO;
-                        string prfx = string.Format("{0:D5}", ano);
-                        tab.GODNO = prfx.ToString();
-                        //tab.GODNO = ano.ToString();
-                        context.gateoutdetail.Add(tab);
-                        context.SaveChanges();
-                    }
-
-                    trans.Commit(); Response.Redirect("Index");
+                    savedataCore(tab, trans);
+                    trans.Commit();
+                    Response.Redirect("Index");
                 }
             }
             catch (Exception ex)
@@ -290,8 +344,6 @@ namespace scfs_erp.Controllers.Export
                 var em = ex.Message;
                 Response.Redirect("/Error/AccessDenied");
             }
-
-
         }
         #endregion
 

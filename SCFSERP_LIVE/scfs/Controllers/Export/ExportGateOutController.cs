@@ -14,6 +14,7 @@ using System.Net;
 using System.Text;
 using System.Web;
 using System.Web.Mvc;
+using Newtonsoft.Json.Linq;
 using scfs.Data;
 using scfs_erp;
 
@@ -290,18 +291,25 @@ namespace scfs_erp.Controllers.Export
         }
 
         /// <summary>
-        /// Sends the gate out JSON to Chennai Port IB Tracking API
+        /// Sends the gate out JSON to Chennai Port IB Tracking API, then updates IBTRACKINGREFNO with slno from response
         /// </summary>
         [HttpPost]
         public JsonResult SendToChennaiApi()
         {
             try
             {
-                string jsonPayload;
-                using (var reader = new StreamReader(Request.InputStream))
+                string jsonPayload = Request.Form["payload"] ?? Request["payload"];
+                if (string.IsNullOrWhiteSpace(jsonPayload))
                 {
-                    jsonPayload = reader.ReadToEnd();
+                    // Fallback: read raw body (in case sent as JSON)
+                    Request.InputStream.Position = 0;
+                    using (var reader = new StreamReader(Request.InputStream))
+                    {
+                        jsonPayload = reader.ReadToEnd();
+                    }
                 }
+                int godid = 0;
+                int.TryParse(Request.Form["godid"] ?? Request["godid"] ?? Request.QueryString["godid"], out godid);
                 if (string.IsNullOrWhiteSpace(jsonPayload))
                 {
                     return Json(new { success = false, message = "No payload to send." });
@@ -322,7 +330,12 @@ namespace scfs_erp.Controllers.Export
                     using (var reader = new StreamReader(response.GetResponseStream()))
                     {
                         var responseText = reader.ReadToEnd();
-                        return Json(new { success = response.StatusCode == HttpStatusCode.OK, message = responseText, statusCode = (int)response.StatusCode });
+                        var slno = ExtractSlnoFromResponse(responseText);
+                        if (slno.HasValue && godid > 0)
+                        {
+                            context.Database.ExecuteSqlCommand("UPDATE GATEOUTDETAIL SET IBTRACKINGREFNO = @p0 WHERE GODID = @p1", slno.Value.ToString(), godid);
+                        }
+                        return Json(new { success = response.StatusCode == HttpStatusCode.OK, message = responseText, slno = slno, statusCode = (int)response.StatusCode });
                     }
                 }
             }
@@ -350,6 +363,22 @@ namespace scfs_erp.Controllers.Export
             {
                 return Json(new { success = false, message = ex.Message });
             }
+        }
+
+        private static int? ExtractSlnoFromResponse(string responseText)
+        {
+            if (string.IsNullOrWhiteSpace(responseText)) return null;
+            try
+            {
+                var token = JToken.Parse(responseText);
+                var slnoToken = token.SelectToken("slno") ?? token.SelectToken("Slno") ?? (token is JArray arr && arr.Count > 0 ? arr[0]["slno"] ?? arr[0]["Slno"] : null);
+                if (slnoToken != null)
+                {
+                    return slnoToken.Type == JTokenType.Integer ? (int)slnoToken : int.Parse(slnoToken.ToString());
+                }
+            }
+            catch { }
+            return null;
         }
 
         private static object GetVal(Dictionary<string, object> row, params string[] keys)

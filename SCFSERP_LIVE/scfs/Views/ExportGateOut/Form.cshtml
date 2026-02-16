@@ -673,13 +673,13 @@
                                     $.ajax({
                                         type: 'POST',
                                         url: '@Url.Action("SendToChennaiApi", "ExportGateOut")',
-                                        data: JSON.stringify(apiPayload),
-                                        contentType: 'application/json',
+                                        data: { godid: data.godid, payload: JSON.stringify(apiPayload) },
                                         dataType: 'json',
                                         success: function (res) {
                                             var apiHtml = '';
                                             if (res.success) {
-                                                apiHtml = '<div class="alert alert-success"><i class="glyphicon glyphicon-ok"></i> <strong>Chennai API Response (Success):</strong><pre style="margin:10px 0 0;white-space:pre-wrap;font-size:12px;">' + (res.message || 'Sent successfully').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre></div>';
+                                                var savedRef = res.slno ? ' <strong>IBTRACKINGREFNO saved: ' + res.slno + '</strong>' : '';
+                                                apiHtml = '<div class="alert alert-success"><i class="glyphicon glyphicon-ok"></i> <strong>Chennai API Response (Success):</strong>' + savedRef + '<pre style="margin:10px 0 0;white-space:pre-wrap;font-size:12px;">' + (res.message || 'Sent successfully').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre></div>';
                                             } else {
                                                 apiHtml = '<div class="alert alert-danger"><i class="glyphicon glyphicon-exclamation-sign"></i> <strong>Chennai API Response (Failed):</strong><pre style="margin:10px 0 0;white-space:pre-wrap;font-size:12px;">' + (res.message || 'Unknown error').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre></div>';
                                             }

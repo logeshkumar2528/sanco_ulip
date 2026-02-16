@@ -650,6 +650,7 @@
                 dataType: 'json',
                 success: function (data) {
                     if (data.success && data.godid) {
+                        alert("Data successfully created.");
                         $("#gateOutResponseContent").html('<div class="text-center"><i class="fa fa-spinner fa-spin fa-2x"></i> Loading response...</div>');
                         $("#gateOutResponseModal").modal("show");
 
@@ -677,7 +678,9 @@
                                         dataType: 'json',
                                         success: function (res) {
                                             var apiHtml = '';
-                                            if (res.success) {
+                                            if (res.alreadyExists) {
+                                                apiHtml = '<div class="alert alert-info"><i class="glyphicon glyphicon-info-sign"></i> <strong>Data is already in the database.</strong><br/>IBTRACKINGREFNO: ' + (res.ibTrackingRefNo || '') + '</div>';
+                                            } else if (res.success) {
                                                 var savedRef = res.slno ? ' <strong>IBTRACKINGREFNO saved: ' + res.slno + '</strong>' : '';
                                                 apiHtml = '<div class="alert alert-success"><i class="glyphicon glyphicon-ok"></i> <strong>Chennai API Response (Success):</strong>' + savedRef + '<pre style="margin:10px 0 0;white-space:pre-wrap;font-size:12px;">' + (res.message || 'Sent successfully').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre></div>';
                                             } else {

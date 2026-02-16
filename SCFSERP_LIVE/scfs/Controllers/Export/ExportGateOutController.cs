@@ -291,7 +291,28 @@ namespace scfs_erp.Controllers.Export
         }
 
         /// <summary>
+        /// Checks if IBTRACKINGREFNO is already set for the given GODID
+        /// </summary>
+        [HttpGet]
+        public JsonResult CheckIbTrackingRefNo(int godid)
+        {
+            try
+            {
+                var refNo = context.Database.SqlQuery<string>(
+                    "SELECT ISNULL(CAST(IBTRACKINGREFNO AS NVARCHAR(50)), '') FROM GATEOUTDETAIL WHERE GODID = @p0",
+                    godid).FirstOrDefault();
+                var alreadyExists = !string.IsNullOrWhiteSpace(refNo) && refNo.Trim() != "0";
+                return Json(new { alreadyExists = alreadyExists, ibTrackingRefNo = refNo ?? "" }, JsonRequestBehavior.AllowGet);
+            }
+            catch (Exception ex)
+            {
+                return Json(new { alreadyExists = false, ibTrackingRefNo = "", error = ex.Message }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        /// <summary>
         /// Sends the gate out JSON to Chennai Port IB Tracking API, then updates IBTRACKINGREFNO with slno from response
+        /// Skips API call if IBTRACKINGREFNO is already set
         /// </summary>
         [HttpPost]
         public JsonResult SendToChennaiApi()
@@ -301,7 +322,6 @@ namespace scfs_erp.Controllers.Export
                 string jsonPayload = Request.Form["payload"] ?? Request["payload"];
                 if (string.IsNullOrWhiteSpace(jsonPayload))
                 {
-                    // Fallback: read raw body (in case sent as JSON)
                     Request.InputStream.Position = 0;
                     using (var reader = new StreamReader(Request.InputStream))
                     {
@@ -313,6 +333,15 @@ namespace scfs_erp.Controllers.Export
                 if (string.IsNullOrWhiteSpace(jsonPayload))
                 {
                     return Json(new { success = false, message = "No payload to send." });
+                }
+
+                // Check if IBTRACKINGREFNO already exists - skip API call if data is already there
+                var existingRef = context.Database.SqlQuery<string>(
+                    "SELECT ISNULL(CAST(IBTRACKINGREFNO AS NVARCHAR(50)), '') FROM GATEOUTDETAIL WHERE GODID = @p0",
+                    godid).FirstOrDefault();
+                if (!string.IsNullOrWhiteSpace(existingRef) && existingRef.Trim() != "0")
+                {
+                    return Json(new { success = true, alreadyExists = true, message = "Data is already in the database.", ibTrackingRefNo = existingRef.Trim(), slno = (int?)null });
                 }
                 var apiUrl = ConfigurationManager.AppSettings["ChennaiApiTransactionUrl"] ?? "https://chnport.ibtrack.in/ChennaiApiService/Transaction";
                 var request = (HttpWebRequest)WebRequest.Create(apiUrl);
@@ -335,7 +364,7 @@ namespace scfs_erp.Controllers.Export
                         {
                             context.Database.ExecuteSqlCommand("UPDATE GATEOUTDETAIL SET IBTRACKINGREFNO = @p0 WHERE GODID = @p1", slno.Value.ToString(), godid);
                         }
-                        return Json(new { success = response.StatusCode == HttpStatusCode.OK, message = responseText, slno = slno, statusCode = (int)response.StatusCode });
+                        return Json(new { success = response.StatusCode == HttpStatusCode.OK, message = responseText, slno = slno, alreadyExists = false, statusCode = (int)response.StatusCode });
                     }
                 }
             }

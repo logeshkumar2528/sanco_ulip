@@ -255,6 +255,7 @@
                 <div class="text-center"><i class="fa fa-spinner fa-spin fa-2x"></i> Loading...</div>
             </div>
             <div class="modal-footer">
+                <button type="button" class="btn btn-info" id="btnSendToChennaiApi" style="display:none;"><i class="glyphicon glyphicon-send"></i> Send</button>
                 <a href="@Url.Action("Index", "ExportGateOut")" class="btn btn-primary">Go to List</a>
                 <a href="@Url.Action("Form", "ExportGateOut")" class="btn btn-success">Add New</a>
                 <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
@@ -661,12 +662,40 @@
                                 var html = '';
                                 if (spData && spData.error) {
                                     html = '<div class="alert alert-warning">' + spData.error + '</div>';
+                                    $("#btnSendToChennaiApi").hide().off("click");
                                 } else if (spData && (spData.ContainerNumber !== undefined || spData.GateOutPassNumber !== undefined || Object.keys(spData).length > 0)) {
+                                    window._gateOutJsonPayload = spData;
                                     var jsonStr = JSON.stringify(spData, null, 2);
                                     html = '<pre style="background:#f5f5f5;padding:15px;border-radius:4px;max-height:400px;overflow:auto;font-family:Consolas,Monaco,monospace;font-size:13px;">' +
                                         jsonStr.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre>';
+                                    $("#btnSendToChennaiApi").show().off("click").on("click", function () {
+                                        var $btn = $(this);
+                                        $btn.prop("disabled", true).html('<i class="fa fa-spinner fa-spin"></i> Sending...');
+                                        var apiPayload = [window._gateOutJsonPayload];
+                                        $.ajax({
+                                            type: 'POST',
+                                            url: '@Url.Action("SendToChennaiApi", "ExportGateOut")',
+                                            data: JSON.stringify(apiPayload),
+                                            contentType: 'application/json',
+                                            dataType: 'json',
+                                            success: function (res) {
+                                                if (res.success) {
+                                                    alert("Successfully sent to Chennai Port API.\n" + (res.message || ''));
+                                                } else {
+                                                    alert("Failed to send:\n" + (res.message || 'Unknown error'));
+                                                }
+                                                $btn.prop("disabled", false).html('<i class="glyphicon glyphicon-send"></i> Send');
+                                            },
+                                            error: function (xhr) {
+                                                var msg = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : (xhr.responseText || xhr.statusText);
+                                                alert("Error sending to Chennai API:\n" + msg);
+                                                $btn.prop("disabled", false).html('<i class="glyphicon glyphicon-send"></i> Send');
+                                            }
+                                        });
+                                    });
                                 } else {
                                     html = '<div class="alert alert-info">Data saved successfully. GODID: ' + data.godid + '</div>';
+                                    $("#btnSendToChennaiApi").hide().off("click");
                                 }
                                 $("#gateOutResponseContent").html(html);
                             },

@@ -8,7 +8,10 @@ using System.Collections.Generic;
 using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
+using System.IO;
 using System.Linq;
+using System.Net;
+using System.Text;
 using System.Web;
 using System.Web.Mvc;
 using scfs.Data;
@@ -283,6 +286,69 @@ namespace scfs_erp.Controllers.Export
             catch (Exception ex)
             {
                 return Json(new { error = ex.Message }, JsonRequestBehavior.AllowGet);
+            }
+        }
+
+        /// <summary>
+        /// Sends the gate out JSON to Chennai Port IB Tracking API
+        /// </summary>
+        [HttpPost]
+        public JsonResult SendToChennaiApi()
+        {
+            try
+            {
+                string jsonPayload;
+                using (var reader = new StreamReader(Request.InputStream))
+                {
+                    jsonPayload = reader.ReadToEnd();
+                }
+                if (string.IsNullOrWhiteSpace(jsonPayload))
+                {
+                    return Json(new { success = false, message = "No payload to send." });
+                }
+                var apiUrl = ConfigurationManager.AppSettings["ChennaiApiTransactionUrl"] ?? "https://chnport.ibtrack.in/ChennaiApiService/Transaction";
+                var request = (HttpWebRequest)WebRequest.Create(apiUrl);
+                request.Method = "POST";
+                request.ContentType = "application/json";
+                request.Accept = "application/json";
+                var bytes = Encoding.UTF8.GetBytes(jsonPayload);
+                request.ContentLength = bytes.Length;
+                using (var stream = request.GetRequestStream())
+                {
+                    stream.Write(bytes, 0, bytes.Length);
+                }
+                using (var response = (HttpWebResponse)request.GetResponse())
+                {
+                    using (var reader = new StreamReader(response.GetResponseStream()))
+                    {
+                        var responseText = reader.ReadToEnd();
+                        return Json(new { success = response.StatusCode == HttpStatusCode.OK, message = responseText, statusCode = (int)response.StatusCode });
+                    }
+                }
+            }
+            catch (WebException ex)
+            {
+                var msg = ex.Message;
+                if (ex.Response is HttpWebResponse errResp)
+                {
+                    var stream = errResp.GetResponseStream();
+                    if (stream != null)
+                    {
+                        using (var reader = new StreamReader(stream))
+                        {
+                            msg = reader.ReadToEnd();
+                        }
+                    }
+                    else
+                    {
+                        msg = $"{(int)errResp.StatusCode} {errResp.StatusDescription}";
+                    }
+                }
+                return Json(new { success = false, message = msg });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { success = false, message = ex.Message });
             }
         }
 

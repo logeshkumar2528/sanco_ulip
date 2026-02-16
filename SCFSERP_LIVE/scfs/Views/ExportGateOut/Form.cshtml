@@ -659,45 +659,52 @@
                             data: { godid: data.godid },
                             dataType: 'json',
                             success: function (spData) {
-                                var html = '';
                                 if (spData && spData.error) {
-                                    html = '<div class="alert alert-warning">' + spData.error + '</div>';
-                                    $("#btnSendToChennaiApi").hide().off("click");
+                                    $("#gateOutResponseContent").html('<div class="alert alert-warning">' + spData.error + '</div>');
+                                    $("#btnSendToChennaiApi").hide();
                                 } else if (spData && (spData.ContainerNumber !== undefined || spData.GateOutPassNumber !== undefined || Object.keys(spData).length > 0)) {
-                                    window._gateOutJsonPayload = spData;
                                     var jsonStr = JSON.stringify(spData, null, 2);
-                                    html = '<pre style="background:#f5f5f5;padding:15px;border-radius:4px;max-height:400px;overflow:auto;font-family:Consolas,Monaco,monospace;font-size:13px;">' +
-                                        jsonStr.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre>';
-                                    $("#btnSendToChennaiApi").show().off("click").on("click", function () {
-                                        var $btn = $(this);
-                                        $btn.prop("disabled", true).html('<i class="fa fa-spinner fa-spin"></i> Sending...');
-                                        var apiPayload = [window._gateOutJsonPayload];
-                                        $.ajax({
-                                            type: 'POST',
-                                            url: '@Url.Action("SendToChennaiApi", "ExportGateOut")',
-                                            data: JSON.stringify(apiPayload),
-                                            contentType: 'application/json',
-                                            dataType: 'json',
-                                            success: function (res) {
-                                                if (res.success) {
-                                                    alert("Successfully sent to Chennai Port API.\n" + (res.message || ''));
-                                                } else {
-                                                    alert("Failed to send:\n" + (res.message || 'Unknown error'));
-                                                }
-                                                $btn.prop("disabled", false).html('<i class="glyphicon glyphicon-send"></i> Send');
-                                            },
-                                            error: function (xhr) {
-                                                var msg = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : (xhr.responseText || xhr.statusText);
-                                                alert("Error sending to Chennai API:\n" + msg);
-                                                $btn.prop("disabled", false).html('<i class="glyphicon glyphicon-send"></i> Send');
+                                    $("#gateOutResponseContent").html(
+                                        '<div class="text-center mb-3"><i class="fa fa-spinner fa-spin fa-2x"></i> Sending to Chennai Port API...</div>' +
+                                        '<pre style="background:#f5f5f5;padding:15px;border-radius:4px;max-height:300px;overflow:auto;font-family:Consolas,Monaco,monospace;font-size:12px;">' +
+                                        jsonStr.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre>'
+                                    );
+                                    var apiPayload = [spData];
+                                    $.ajax({
+                                        type: 'POST',
+                                        url: '@Url.Action("SendToChennaiApi", "ExportGateOut")',
+                                        data: JSON.stringify(apiPayload),
+                                        contentType: 'application/json',
+                                        dataType: 'json',
+                                        success: function (res) {
+                                            var apiHtml = '';
+                                            if (res.success) {
+                                                apiHtml = '<div class="alert alert-success"><i class="glyphicon glyphicon-ok"></i> <strong>Chennai API Response (Success):</strong><pre style="margin:10px 0 0;white-space:pre-wrap;font-size:12px;">' + (res.message || 'Sent successfully').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre></div>';
+                                            } else {
+                                                apiHtml = '<div class="alert alert-danger"><i class="glyphicon glyphicon-exclamation-sign"></i> <strong>Chennai API Response (Failed):</strong><pre style="margin:10px 0 0;white-space:pre-wrap;font-size:12px;">' + (res.message || 'Unknown error').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre></div>';
                                             }
-                                        });
+                                            $("#gateOutResponseContent").html(
+                                                '<h5 style="margin-top:0;">Request Data</h5>' +
+                                                '<pre style="background:#f5f5f5;padding:15px;border-radius:4px;max-height:200px;overflow:auto;font-family:Consolas,Monaco,monospace;font-size:12px;">' +
+                                                jsonStr.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre>' +
+                                                apiHtml
+                                            );
+                                        },
+                                        error: function (xhr) {
+                                            var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : (xhr.responseText || xhr.statusText || 'Connection error');
+                                            $("#gateOutResponseContent").html(
+                                                '<h5 style="margin-top:0;">Request Data</h5>' +
+                                                '<pre style="background:#f5f5f5;padding:15px;border-radius:4px;max-height:200px;overflow:auto;font-family:Consolas,Monaco,monospace;font-size:12px;">' +
+                                                jsonStr.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre>' +
+                                                '<div class="alert alert-danger"><i class="glyphicon glyphicon-exclamation-sign"></i> <strong>Chennai API Response (Error):</strong><pre style="margin:10px 0 0;white-space:pre-wrap;font-size:12px;">' + msg.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre></div>'
+                                            );
+                                        }
                                     });
+                                    $("#btnSendToChennaiApi").hide();
                                 } else {
-                                    html = '<div class="alert alert-info">Data saved successfully. GODID: ' + data.godid + '</div>';
-                                    $("#btnSendToChennaiApi").hide().off("click");
+                                    $("#gateOutResponseContent").html('<div class="alert alert-info">Data saved successfully. GODID: ' + data.godid + '</div>');
+                                    $("#btnSendToChennaiApi").hide();
                                 }
-                                $("#gateOutResponseContent").html(html);
                             },
                             error: function () {
                                 $("#gateOutResponseContent").html('<div class="alert alert-success">Data saved successfully. GODID: ' + data.godid + '</div>');

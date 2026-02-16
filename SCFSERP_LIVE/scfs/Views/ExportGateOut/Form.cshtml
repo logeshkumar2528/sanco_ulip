@@ -243,30 +243,19 @@
     </div>
 </section>
 
-<!-- Response Popup Modal -->
-<div class="modal fade" id="gateOutResponseModal" tabindex="-1" role="dialog">
-    <div class="modal-dialog modal-lg" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal">&times;</button>
-                <h4 class="modal-title"><i class="glyphicon glyphicon-ok-circle"></i> Export Gate Out - Saved Successfully</h4>
-            </div>
-            <div class="modal-body" id="gateOutResponseContent">
-                <div class="text-center"><i class="fa fa-spinner fa-spin fa-2x"></i> Loading...</div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-info" id="btnSendToChennaiApi" style="display:none;"><i class="glyphicon glyphicon-send"></i> Send</button>
-                <a href="@Url.Action("Index", "ExportGateOut")" class="btn btn-primary">Go to List</a>
-                <a href="@Url.Action("Form", "ExportGateOut")" class="btn btn-success">Add New</a>
-                <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
-            </div>
-        </div>
-    </div>
-</div>
-
 @section Scripts{
     <script src="~/Scripts/CommonValidation.js" type="text/javascript"></script>
+    <script src="~/Scripts/sweetalert2.all.min.js" type="text/javascript"></script>
     <script>
+        function showSwalMsg(title, text, type) {
+            if (typeof swal === 'function') {
+                swal({ title: title, text: text, type: type || 'info' });
+            } else if (typeof Swal !== 'undefined' && Swal.fire) {
+                Swal.fire({ title: title, text: text, icon: type || 'info' });
+            } else {
+                alert(title + ': ' + text);
+            }
+        }
         function GetDetail() {
 
             var GIDID = $("#GIDID").val();
@@ -650,10 +639,6 @@
                 dataType: 'json',
                 success: function (data) {
                     if (data.success && data.godid) {
-                        alert("Data successfully created.");
-                        $("#gateOutResponseContent").html('<div class="text-center"><i class="fa fa-spinner fa-spin fa-2x"></i> Loading response...</div>');
-                        $("#gateOutResponseModal").modal("show");
-
                         $.ajax({
                             type: 'GET',
                             url: '@Url.Action("GetGateOutSpResponse", "ExportGateOut")',
@@ -661,15 +646,8 @@
                             dataType: 'json',
                             success: function (spData) {
                                 if (spData && spData.error) {
-                                    $("#gateOutResponseContent").html('<div class="alert alert-warning">' + spData.error + '</div>');
-                                    $("#btnSendToChennaiApi").hide();
+                                    showSwalMsg('Warning', spData.error, 'warning');
                                 } else if (spData && (spData.ContainerNumber !== undefined || spData.GateOutPassNumber !== undefined || Object.keys(spData).length > 0)) {
-                                    var jsonStr = JSON.stringify(spData, null, 2);
-                                    $("#gateOutResponseContent").html(
-                                        '<div class="text-center mb-3"><i class="fa fa-spinner fa-spin fa-2x"></i> Sending to Chennai Port API...</div>' +
-                                        '<pre style="background:#f5f5f5;padding:15px;border-radius:4px;max-height:300px;overflow:auto;font-family:Consolas,Monaco,monospace;font-size:12px;">' +
-                                        jsonStr.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre>'
-                                    );
                                     var apiPayload = [spData];
                                     $.ajax({
                                         type: 'POST',
@@ -677,44 +655,29 @@
                                         data: { godid: data.godid, payload: JSON.stringify(apiPayload) },
                                         dataType: 'json',
                                         success: function (res) {
-                                            var apiHtml = '';
                                             if (res.alreadyExists) {
-                                                apiHtml = '<div class="alert alert-info"><i class="glyphicon glyphicon-info-sign"></i> <strong>Data is already in the database.</strong><br/>IBTRACKINGREFNO: ' + (res.ibTrackingRefNo || '') + '</div>';
+                                                showSwalMsg('Information', 'Data is already in the database.', 'info');
                                             } else if (res.success) {
-                                                var savedRef = res.slno ? ' <strong>IBTRACKINGREFNO saved: ' + res.slno + '</strong>' : '';
-                                                apiHtml = '<div class="alert alert-success"><i class="glyphicon glyphicon-ok"></i> <strong>Chennai API Response (Success):</strong>' + savedRef + '<pre style="margin:10px 0 0;white-space:pre-wrap;font-size:12px;">' + (res.message || 'Sent successfully').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre></div>';
+                                                var msg = 'Gate Out data successfully saved.\n\nYour reference number: ' + (res.slno || 'N/A');
+                                                showSwalMsg('Success', msg, 'success');
                                             } else {
-                                                apiHtml = '<div class="alert alert-danger"><i class="glyphicon glyphicon-exclamation-sign"></i> <strong>Chennai API Response (Failed):</strong><pre style="margin:10px 0 0;white-space:pre-wrap;font-size:12px;">' + (res.message || 'Unknown error').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre></div>';
+                                                showSwalMsg('Information', 'Gate Out data successfully saved.\n\nIB Tracking data not found.', 'info');
                                             }
-                                            $("#gateOutResponseContent").html(
-                                                '<h5 style="margin-top:0;">Request Data</h5>' +
-                                                '<pre style="background:#f5f5f5;padding:15px;border-radius:4px;max-height:200px;overflow:auto;font-family:Consolas,Monaco,monospace;font-size:12px;">' +
-                                                jsonStr.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre>' +
-                                                apiHtml
-                                            );
                                         },
                                         error: function (xhr) {
-                                            var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : (xhr.responseText || xhr.statusText || 'Connection error');
-                                            $("#gateOutResponseContent").html(
-                                                '<h5 style="margin-top:0;">Request Data</h5>' +
-                                                '<pre style="background:#f5f5f5;padding:15px;border-radius:4px;max-height:200px;overflow:auto;font-family:Consolas,Monaco,monospace;font-size:12px;">' +
-                                                jsonStr.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre>' +
-                                                '<div class="alert alert-danger"><i class="glyphicon glyphicon-exclamation-sign"></i> <strong>Chennai API Response (Error):</strong><pre style="margin:10px 0 0;white-space:pre-wrap;font-size:12px;">' + msg.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</pre></div>'
-                                            );
+                                            showSwalMsg('Information', 'Gate Out data successfully saved.\n\nIB Tracking data not found.', 'info');
                                         }
                                     });
-                                    $("#btnSendToChennaiApi").hide();
                                 } else {
-                                    $("#gateOutResponseContent").html('<div class="alert alert-info">Data saved successfully. GODID: ' + data.godid + '</div>');
-                                    $("#btnSendToChennaiApi").hide();
+                                    showSwalMsg('Success', 'Data successfully created.', 'success');
                                 }
                             },
                             error: function () {
-                                $("#gateOutResponseContent").html('<div class="alert alert-success">Data saved successfully. GODID: ' + data.godid + '</div>');
+                                showSwalMsg('Success', 'Data successfully created.', 'success');
                             }
                         });
                     } else {
-                        alert(data.message || "Error saving data.");
+                        showSwalMsg('Error', data.message || 'Error saving data.', 'error');
                     }
                     $("#save").prop("disabled", false).val("Submit");
                 },
@@ -722,7 +685,7 @@
                     var msg = "Error saving data.";
                     if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
                     else if (xhr.responseText) msg = xhr.responseText;
-                    alert(msg);
+                    showSwalMsg('Error', msg, 'error');
                     $("#save").prop("disabled", false).val("Submit");
                 }
             });

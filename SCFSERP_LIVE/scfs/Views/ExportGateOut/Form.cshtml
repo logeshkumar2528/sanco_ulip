@@ -658,7 +658,7 @@
                                             if (res.alreadyExists) {
                                                 showSwalMsg('Information', 'Data is already in the database.', 'info');
                                             } else if (res.success) {
-                                                var msg = 'Gate Out data successfully saved.\n\nYour reference number: ' + (res.slno || 'N/A');
+                                                var msg = 'Gate Out data successfully saved.\n\nYour IB Track reference number: ' + (res.slno || 'N/A');
                                                 showSwalMsg('Success', msg, 'success');
                                             } else {
                                                 showSwalMsg('Information', 'Gate Out data successfully saved.\n\nIB Tracking data not found.', 'info');
